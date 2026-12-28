@@ -78,6 +78,7 @@ function! overlength#clear() abort
     silent! call matchdelete(w:last_overlength)
     silent! unlet w:last_overlength
   endif
+  silent! unlet w:overlength_pattern
 endfunction
 
 function! overlength#toggle() abort
@@ -91,30 +92,37 @@ function! overlength#toggle() abort
 endfunction
 
 function! overlength#highlight() abort
-  call overlength#clear()
-
-  if overlength#get_overlength() == 0
+  if !s:highlight_overlength
+    call overlength#clear()
     return
   endif
 
-  let grace_length = get(g:, 'overlength#default_grace_length', 1)
-
-  if s:highlight_overlength
-    if !exists('w:last_overlength')
-      let w:overlength_pattern = '\%' .
-            \ s:get_virtual_column_modifier() .
-            \ (overlength#get_overlength()
-              \ + grace_length
-              \ + s:get_virtual_column_offset())
-            \ . 'v' . s:get_repeat_char()
-
-      let w:last_overlength = matchadd('OverLength', w:overlength_pattern)
-    endif
+  let l:overlength = overlength#get_overlength()
+  if l:overlength == 0
+    call overlength#clear()
+    return
   endif
+
+  let l:grace_length = get(g:, 'overlength#default_grace_length', 1)
+  let l:to_eol = get(g:, 'overlength#highlight_to_end_of_line', v:true)
+  let l:pattern = '\%' .
+        \ (l:to_eol ? '>' : '') .
+        \ (l:overlength + l:grace_length + (l:to_eol ? -1 : 0)) .
+        \ 'v' . (l:to_eol ? '.\+' : '.')
+
+  if exists('w:last_overlength') && get(w:, 'overlength_pattern', '') ==# l:pattern
+    return
+  endif
+
+  call overlength#clear()
+  let w:overlength_pattern = l:pattern
+  let w:last_overlength = matchadd('OverLength', w:overlength_pattern)
 endfunction
 
 function! overlength#disable_filetypes(ft_list) abort
   for ft in a:ft_list
-    call overlength#set_overlength(ft, 0)
+    let s:overlength_filetype_specific_lengths[ft] = 0
   endfor
+
+  call overlength#highlight()
 endfunction

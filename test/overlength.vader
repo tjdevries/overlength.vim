@@ -1,0 +1,44 @@
+Before (Reset overlength defaults):
+  let g:overlength#default_to_textwidth = 1
+  let g:overlength#default_overlength = 80
+  let g:overlength#default_grace_length = 1
+  let g:overlength#highlight_to_end_of_line = v:true
+  setlocal filetype=
+  setlocal textwidth=0
+  call overlength#enable()
+
+Execute (Default pattern and idempotent repeated highlight):
+  call overlength#highlight()
+  AssertEqual '\%>80v.\+', w:overlength_pattern
+  let first_id = w:last_overlength
+  call overlength#highlight()
+  AssertEqual first_id, w:last_overlength
+  AssertEqual '\%>80v.\+', w:overlength_pattern
+
+Execute (Single-column highlight mode updates pattern):
+  let g:overlength#highlight_to_end_of_line = v:false
+  call overlength#highlight()
+  AssertEqual '\%81v.', w:overlength_pattern
+
+Execute (Textwidth modes 0, 1, 2):
+  setlocal textwidth=72
+  let g:overlength#default_to_textwidth = 0
+  AssertEqual 80, overlength#get_overlength()
+  let g:overlength#default_to_textwidth = 1
+  AssertEqual 72, overlength#get_overlength()
+  setlocal textwidth=0
+  let g:overlength#default_to_textwidth = 2
+  AssertEqual 0, overlength#get_overlength()
+  call overlength#highlight()
+  Assert !exists('w:last_overlength')
+
+Execute (disable_filetypes disables all listed filetypes and clears match):
+  call overlength#disable_filetypes(['markdown', 'help', 'qf'])
+  setlocal filetype=markdown
+  AssertEqual 0, overlength#get_overlength()
+  call overlength#highlight()
+  Assert !exists('w:last_overlength')
+  setlocal filetype=help
+  AssertEqual 0, overlength#get_overlength()
+  setlocal filetype=qf
+  AssertEqual 0, overlength#get_overlength()
